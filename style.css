@@ -130,7 +130,15 @@ button { font: inherit; color: inherit; }
   padding: 56px 16px 72px;
   pointer-events: none;
 }
-.logo { position: relative; width: min(82vw, 112svh, 1040px); aspect-ratio: 1448 / 1086; filter: url(#boil); }
+/* ロゴ画像の下 1 割ほどは透明な余白。その分を詰めて、ボタンと名前をロゴに寄せる */
+.logo {
+  --logo-w: min(82vw, 112svh, 1040px);
+  position: relative;
+  width: var(--logo-w);
+  aspect-ratio: 1448 / 1086;
+  margin-bottom: calc(var(--logo-w) * -0.07);
+  filter: url(#boil);
+}
 .logo img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .logo__line { clip-path: inset(0 100% 0 0); transition: clip-path 1.2s cubic-bezier(.6, .05, .3, 1) .5s; }
 .logo__color { clip-path: circle(0 at 50% 50%); transition: clip-path 1s var(--ease-soft) 1.6s; }
@@ -153,22 +161,37 @@ button { font: inherit; color: inherit; }
 .hero__name small { font-size: clamp(15px, 2.2svh, 20px); }
 
 .hero__cue {
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
+  position: relative;
   z-index: 6;
-  translate: -50% 0;
-  padding: 3px 14px 1px;
+  margin: 0 0 20px;
+  padding: 4px 16px 2px;
   background: var(--mustard);
   box-shadow: 3px 3px 0 var(--ink);
   font-family: var(--font-pop);
-  font-size: 15px;
+  font-size: 16px;
+  text-decoration: none;
   white-space: nowrap;
+  pointer-events: auto;
   opacity: 0;
-  transition: opacity .8s;
+  transition: opacity .8s, box-shadow .15s;
 }
+.hero__cue:hover { box-shadow: 4px 5px 0 var(--ink); }
 .is-done .hero__cue { opacity: 1; animation: nudge 1.8s ease-in-out infinite; }
 @keyframes nudge { 50% { transform: translateY(6px); } }
+
+/* 降ってくる星（あのなつのらくがきの ★ と ☆） */
+.hero__stars { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.star {
+  position: absolute;
+  top: -8vh;
+  font-family: var(--font-pop);
+  line-height: 1;
+  will-change: transform;
+  animation: fall var(--dur) linear var(--delay) infinite;
+}
+@keyframes fall {
+  to { transform: translate3d(var(--drift), 118vh, 0) rotate(var(--spin)); }
+}
 
 /* 漂う絵（kienoe.com のように、2 秒かけて現れ、速さを変えて流れる） */
 .hero__floats { position: absolute; inset: 0; z-index: 4; }
@@ -203,10 +226,12 @@ button { font: inherit; color: inherit; }
 
 /* ---- 章 ---- */
 .chapter { position: relative; display: flex; flex-direction: column; padding: 110px var(--gutter) 150px; }
-.chapter--sky { background: var(--sky); }
-.chapter--mustard { background: var(--mustard); }
-.chapter--vermilion { background: var(--vermilion); }
-.chapter--night { background: var(--night); }
+/* 背景はふくろうの柄（tools/make-site-pattern.py で作る）。作品の邪魔にならないよう動かさない */
+.chapter { background-size: 600px 600px; background-repeat: repeat; }
+.chapter--sky { background-color: var(--sky); background-image: url("img/pattern-sky.webp"); }
+.chapter--mustard { background-color: var(--mustard); background-image: url("img/pattern-mustard.webp"); }
+.chapter--vermilion { background-color: var(--vermilion); background-image: url("img/pattern-vermilion.webp"); }
+.chapter--night { background-color: var(--night); background-image: url("img/pattern-night.webp"); }
 
 .cloud {
   position: absolute;
@@ -235,24 +260,23 @@ button { font: inherit; color: inherit; }
 .chapter--night .chapter__year { color: var(--cream); }
 .chapter--vermilion .chapter__year { color: var(--cream); }
 
-.work {
-  align-self: center;
-  width: fit-content;
-  margin: 0 0 130px;
-}
-.work:nth-of-type(3n+1) { align-self: flex-start; }
-.work:nth-of-type(3n+2) { align-self: flex-end; }
+/* 作品は列に分けて、すき間なく積む（石垣のように縦横がかみ合う）。
+   どの列に入れるかは main.js の masonry() が、いちばん短い列から順に決める */
+.chapter__works { display: flex; align-items: flex-start; gap: 30px; }
+.masonry__col { display: flex; flex: 1; flex-direction: column; gap: 44px; min-width: 0; }
+/* 縦長の絵が画面の高さからはみ出さないようにする */
+.work { width: 100%; max-width: min(var(--max), calc(var(--ratio) * 84svh)); margin: 0 auto; }
 
 .work__open {
   display: block;
+  width: 100%;
   padding: 0;
   border: 0;
   background: none;
   cursor: zoom-in;
 }
-/* 幅は「画面の幅」「画面の高さに収まる幅」「画質が荒れない幅」のうち、いちばん小さいもの */
 .work__open img {
-  width: min(calc(100vw - var(--gutter) * 2), calc(90svh * var(--ratio)), var(--max));
+  width: 100%;
   height: auto;
   box-shadow: var(--shadow);
   transition: transform .3s var(--ease-soft), box-shadow .3s var(--ease-soft);
@@ -304,29 +328,75 @@ button { font: inherit; color: inherit; }
   line-height: 1.2;
 }
 .me { position: relative; padding: 110px 16px 130px; background: var(--cream); }
-.me > * { max-width: 920px; margin-inline: auto; }
+.me > * { max-width: 1040px; margin-inline: auto; }
 .me > .cloud { max-width: none; margin: 0; }
+.me__intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 360px);
+  gap: 56px;
+  align-items: center;
+}
 .me__body { margin-top: 36px; font-size: 19px; }
+
+/* 写真: 少し傾けたプリントを、水色の紙の上にテープで留めた見え方 */
+.me__photo { position: relative; justify-self: end; width: calc(100% - 20px); margin: 0 20px 0 0; rotate: 2.5deg; }
+.me__photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--sky);
+  box-shadow: 6px 6px 0 var(--ink);
+  rotate: -7deg;
+  translate: -12px 8px;
+}
+.me__photo::after {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 112px;
+  height: 30px;
+  translate: -50% 0;
+  rotate: -4deg;
+  background: var(--mustard);
+  opacity: .9;
+}
+.me__frame { position: relative; padding: 12px 12px 0; background: #fffaf0; box-shadow: var(--shadow); }
+.me__frame img { width: 100%; height: auto; }
+.me__frame figcaption {
+  padding: 8px 0 10px;
+  font-family: var(--font-pop);
+  font-size: 22px;
+  line-height: 1.3;
+  text-align: center;
+}
 .me__body p + p { margin-top: 26px; }
 .me__lead { font-size: clamp(24px, 3.4vw, 34px); font-weight: 600; line-height: 1.6; }
 
 .other { margin-top: 84px; }
 .other h3 { margin-bottom: 16px; font-family: var(--font-pop); font-size: 24px; font-weight: 400; }
-.other__list { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+.other__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 28px; }
 .other a {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
-  align-items: baseline;
-  width: fit-content;
-  max-width: 100%;
-  padding: 12px 18px;
-  background: var(--sky);
+  flex-direction: column;
+  background: #fffaf0;
   box-shadow: 5px 5px 0 var(--ink);
   text-decoration: none;
+  transition: transform .2s var(--ease-soft), box-shadow .2s var(--ease-soft);
 }
-.other b { font-weight: 600; font-size: 19px; white-space: nowrap; }
-.other span { font-size: 15px; }
+.other a:hover { transform: translate(-3px, -3px); box-shadow: 8px 8px 0 var(--ink); }
+.other img { width: 100%; height: auto; aspect-ratio: 800 / 440; object-fit: cover; border-bottom: 3px solid var(--ink); }
+.other__text { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 14px 18px 16px; }
+.other__kind {
+  align-self: flex-start;
+  padding: 2px 10px 0;
+  background: var(--sky);
+  font-family: var(--font-pop);
+  font-size: 14px;
+}
+.other b { font-weight: 600; font-size: 19px; line-height: 1.4; }
+.other__desc { font-size: 15px; line-height: 1.7; }
+.other__go { margin-top: auto; padding-top: 6px; font-size: 14px; font-weight: 600; text-align: right; }
 
 /* ---- れんらく ---- */
 .contact { padding: 100px 16px 120px; background: var(--vermilion); text-align: center; color: var(--ink); }
@@ -416,15 +486,18 @@ button { font: inherit; color: inherit; }
   body { font-size: 16px; }
   :root { --shadow: 5px 5px 0 var(--ink); }
   .hero { height: 280svh; }
-  .logo { width: min(96vw, 76svh); }
+  .logo { --logo-w: min(96vw, 76svh); }
   .hero__moon { top: 9%; right: 4%; width: 30vmin; height: 30vmin; }
   .hero__glow { top: 9%; right: 4%; }
   .nav { top: 10px; right: 10px; gap: 6px; }
   .nav a { font-size: 14px; padding: 5px 9px 4px; }
   .chapter { padding: 80px var(--gutter) 90px; }
+  .chapter { background-size: 380px 380px; }
+  .me__intro { grid-template-columns: 1fr; gap: 56px; }
+  .me__photo { justify-self: center; width: min(74vw, 320px); margin: 0; }
   .chapter__year { margin-bottom: 36px; }
-  .work, .work:nth-of-type(3n+1), .work:nth-of-type(3n+2) { align-self: center; margin: 0 0 84px; }
-  .work__open img { width: min(calc(100vw - var(--gutter) * 2), calc(84svh * var(--ratio)), var(--max)); }
+  .masonry__col { gap: 52px; }
+  .other__list { grid-template-columns: 1fr; }
   .lb__prev, .lb__next { top: auto; bottom: 62px; translate: none; }
 }
 

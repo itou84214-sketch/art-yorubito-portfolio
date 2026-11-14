@@ -50,6 +50,32 @@ function boil() {
   }, 170);
 }
 
+/* ---- 降ってくる星 ---- */
+const STAR_COLORS = ["#f8edd6", "#f8edd6", "#e9ad2d", "#74d4e4"];
+
+function stars() {
+  const wrap = document.getElementById("stars");
+  const count = narrow ? 16 : 30;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement("span");
+    s.className = "star";
+    s.textContent = Math.random() < 0.5 ? "★" : "☆";
+    const dur = rand(9, 20);
+    s.style.left = `${rand(0, 98)}%`;
+    s.style.fontSize = `${rand(12, narrow ? 26 : 34)}px`;
+    s.style.color = STAR_COLORS[i % STAR_COLORS.length];
+    s.style.opacity = rand(0.45, 0.95).toFixed(2);
+    s.style.setProperty("--dur", `${dur}s`);
+    // 開いたときから画面中に散らばっているように、途中から始める
+    s.style.setProperty("--delay", `${-rand(0, dur)}s`);
+    s.style.setProperty("--drift", `${rand(-12, 12)}vw`);
+    s.style.setProperty("--spin", `${rand(-200, 200)}deg`);
+    if (reduced) s.style.top = `${rand(2, 95)}%`;
+    wrap.append(s);
+  }
+}
+
 /* ---- 2. 最初の画面のスクロール ---- */
 const FLOATS = [
   // id, left, top, 幅, 流れる速さ
@@ -69,7 +95,6 @@ function setupHero() {
   const center = document.querySelector(".hero__center");
   const moon = document.querySelector(".hero__moon");
   const glow = document.querySelector(".hero__glow");
-  const cue = document.querySelector(".hero__cue");
   if (reduced) return;
 
   const items = FLOATS.map((f, i) => {
@@ -105,7 +130,6 @@ function setupHero() {
     center.style.opacity = clamp(1 - (p - 0.3) / 0.22);
     moon.style.transform = `translateY(${p * vh * 0.32}px)`;
     glow.style.transform = `translateY(${p * vh * 0.32}px)`;
-    cue.style.opacity = p > 0.04 ? 0 : "";
 
     // 見せたい 1 枚に、視線を集める
     const f = ease(clamp((p - 0.58) / 0.36));
@@ -132,7 +156,7 @@ function workHTML(w) {
   const [iw, ih] = window.SIZES[w.id];
   const steps = w.steps
     ? `<div class="steps" role="group" aria-label="${w.title}の描き進めた順">
-         <span class="steps__label">かわりかた</span>
+         <span class="steps__label">ぷろせす</span>
          ${w.steps
            .map(
              (id, i) =>
@@ -158,9 +182,12 @@ function buildChapters() {
     (c) => `<section class="chapter chapter--${c.wall}" aria-label="${c.year}年">
       ${CLOUD}
       <h2 class="chapter__year">${c.year}</h2>
-      ${c.works.map((w) => workHTML({ ...w, year: c.year })).join("")}
+      <div class="chapter__works">${c.works.map((w) => workHTML({ ...w, year: c.year })).join("")}</div>
     </section>`
   ).join("");
+
+  masonry();
+  addEventListener("resize", masonry);
 
   document.querySelector(".me").insertAdjacentHTML("afterbegin", CLOUD);
 
@@ -182,6 +209,39 @@ function buildChapters() {
     { rootMargin: "0px 0px -8% 0px" }
   );
   root.querySelectorAll(".reveal").forEach((el) => seen.observe(el));
+}
+
+/* 作品を列に積む。並びはなるべく元の順のまま、いちばん短い列に 1 枚ずつ足していく */
+const columnCount = () => (innerWidth > 720 ? (innerWidth >= 1100 ? 3 : 2) : 1);
+let shownColumns = 0;
+
+function stack(box, count) {
+  const cols = Array.from({ length: count }, () => {
+    const col = document.createElement("div");
+    col.className = "masonry__col";
+    return col;
+  });
+  box.replaceChildren(...cols);
+  box.works.forEach((work) => {
+    const shortest = cols.reduce((a, b) => (b.offsetHeight < a.offsetHeight ? b : a));
+    shortest.append(work);
+  });
+  // 列の終わりのずれを、列の長さの平均に対する割合で返す
+  const heights = cols.map((c) => c.offsetHeight);
+  const mean = heights.reduce((a, b) => a + b) / count;
+  return (Math.max(...heights) - Math.min(...heights)) / mean;
+}
+
+function masonry() {
+  const count = columnCount();
+  if (count === shownColumns) return;
+  shownColumns = count;
+  document.querySelectorAll(".chapter__works").forEach((box) => {
+    box.works ??= [...box.querySelectorAll(".work")];
+    const gap = stack(box, count);
+    // 作品が少ない章で 1 列だけ長くなるときは、列を 1 つ減らしたほうがそろうか試す
+    if (count > 1 && gap > 0.35 && stack(box, count - 1) > gap) stack(box, count);
+  });
 }
 
 function changeStep(btn) {
@@ -260,6 +320,7 @@ function contact() {
 }
 
 buildChapters();
+stars();
 setupHero();
 contact();
 boil();
