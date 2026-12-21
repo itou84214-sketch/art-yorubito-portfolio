@@ -11,10 +11,76 @@ const narrow = matchMedia("(max-width: 720px)").matches;
 const flat = window.CHAPTERS.flatMap((c) => c.works.map((w) => ({ ...w, year: c.year })));
 
 const src = (id, big) => `img/works/${id}${big ? "" : "-m"}.webp`;
+const processStages = [
+  ...[
+    "色と筆の試し描き",
+    "空と地面の色を置く",
+    "背景の色面を広げる",
+    "空と草地の形を描く",
+    "山の位置と色を加える",
+    "色を重ねて景色をつくる",
+    "背景の色を調整する",
+    "山肌と草地を描き込む",
+    "色の層を重ねる",
+    "背景の細部を加える",
+    "鹿の位置を決める",
+    "鹿の形を描き起こす",
+    "地面の流れを描き加える",
+    "川辺の線を描き込む",
+    "川辺の色と形を整える",
+    "鹿と背景の色を調整する",
+    "植物と手前の形を加える",
+    "モチーフを描き込む",
+    "植物の葉を描き加える",
+    "角と葉の形を加える",
+    "画面の細部を整える",
+    "最後の色と線を加える",
+    "完成直前の様子",
+  ].map((caption, i) => [`step-${String(i + 1).padStart(2, "0")}`, caption, `プロセス ${i + 1}: ${caption}`]),
+  ["finished", "完成", "「まだねむらない」"],
+];
+
+function setupProcessNote() {
+  const range = document.querySelector("[data-process-range]");
+  if (!range) return;
+
+  const image = document.querySelector("[data-process-image]");
+  const caption = document.querySelector("[data-process-caption]");
+  const count = document.querySelector("[data-process-count]");
+  const loaderStages = [...document.querySelectorAll("[data-loader-stage]")];
+  range.max = String(processStages.length - 1);
+
+  const update = () => {
+    const index = Number(range.value);
+    const [id, label, alt] = processStages[index];
+    image.classList.add("is-changing");
+    image.addEventListener("load", () => image.classList.remove("is-changing"), { once: true });
+    image.src = `img/process/2026-11-06/${id}.webp`;
+    image.alt = alt;
+    caption.textContent = label;
+    count.textContent = `${String(index + 1).padStart(2, "0")} / ${processStages.length}`;
+    range.setAttribute("aria-valuetext", label);
+    if (loaderStages.length) {
+      const activeStage = Math.min(loaderStages.length - 1, Math.floor(index * loaderStages.length / processStages.length));
+      loaderStages.forEach((stage, i) => stage.classList.toggle("is-active", i === activeStage));
+    }
+  };
+
+  range.addEventListener("input", update);
+  image.addEventListener("load", () => image.classList.remove("is-changing"), { once: true });
+}
+
 const CLOUD =
   '<svg class="cloud" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">' +
   '<path d="M0 60V34C28.6 4 101.4 4 130 34C160.8 4 239.2 4 270 34C298.6 4 371.4 4 400 34C433 4 517 4 550 34C576.4 4 643.6 4 670 34C700.8 4 779.2 4 810 34C837.72 4 908.28 4 936 34C963.28 4 1032.72 4 1060 34C1090.8 4 1169.2 4 1200 34V60z"/>' +
   "</svg>";
+const COLLECTIONS = [
+  { id: "oil", title: "油絵", pattern: "sky" },
+  { id: "watercolor", title: "水彩・アクリル", pattern: "mustard" },
+  { id: "design", title: "デザイン", pattern: "vermilion" },
+  { id: "drawing", title: "デッサン", pattern: "night" },
+  { id: "print", title: "立体・版画", pattern: "night" },
+];
 
 /* ---- 1. 開いた瞬間の演出 ---- */
 function opening() {
@@ -79,10 +145,10 @@ function stars() {
 /* ---- 2. 最初の画面のスクロール ---- */
 const FLOATS = [
   // id, left, top, 幅, 流れる速さ
-  { id: "lotus", x: 2, y: 62, w: 25, speed: 1.15 },
+  { id: "cube", x: 2, y: 22, w: 18, speed: 1.1 },
+  { id: "lotus", x: 2, y: 72, w: 25, speed: 1.15 },
   { id: "tropical", x: 70, y: 74, w: 27, speed: 1.5 },
   { id: "apple", x: 5, y: 120, w: 17, speed: 1.9 },
-  { id: "giraffe", x: 40, y: 104, w: 21, speed: 1.3 },
   { id: "horse", x: 76, y: 136, w: 17, speed: 1.75 },
   { id: "two", x: 18, y: 158, w: 23, speed: 1.05 },
   { id: "butterfly", x: 56, y: 170, w: 24, speed: 1.6 },
@@ -95,6 +161,7 @@ function setupHero() {
   const center = document.querySelector(".hero__center");
   const moon = document.querySelector(".hero__moon");
   const glow = document.querySelector(".hero__glow");
+  const wipe = hero.querySelector(".hero__wipe");
   if (reduced) return;
 
   const items = FLOATS.map((f, i) => {
@@ -130,6 +197,8 @@ function setupHero() {
     center.style.opacity = clamp(1 - (p - 0.3) / 0.22);
     moon.style.transform = `translateY(${p * vh * 0.32}px)`;
     glow.style.transform = `translateY(${p * vh * 0.32}px)`;
+    const wipeProgress = ease(clamp((p - 0.70) / 0.30));
+    wipe.style.transform = `translateY(${(1 - wipeProgress) * 100}%)`;
 
     // 見せたい 1 枚に、視線を集める
     const f = ease(clamp((p - 0.58) / 0.36));
@@ -148,25 +217,26 @@ function setupHero() {
 
 /* ---- 3. 作品の章を組み立てる ---- */
 function plaqueHTML(w) {
-  const meta = [w.tech, w.size, w.year].filter(Boolean).join(" / ");
-  return `<figcaption class="plaque"><b>${w.title}</b><span>${meta}</span></figcaption>`;
+  const meta = [w.tech, w.size].filter(Boolean).join(" / ");
+  const title = w.title.replace(/([\u3040-\u30ff]+)/g, '<span class="plaque__kana">$1</span>');
+  const metaHTML = meta ? `<span class="plaque__meta">${meta}</span>` : "";
+  const yearHTML = w.year ? `<span class="plaque__year">${w.year}</span>` : "";
+  return `<figcaption class="plaque"><b>${title}</b>${metaHTML}${yearHTML}</figcaption>`;
 }
 
 function workHTML(w) {
   const [iw, ih] = window.SIZES[w.id];
   const steps = w.steps
-    ? `<div class="steps" role="group" aria-label="${w.title}の描き進めた順">
-         <span class="steps__label">ぷろせす</span>
-         ${w.steps
-           .map(
-             (id, i) =>
-               `<button type="button" data-step="${id}" aria-pressed="${id === w.id}" aria-label="${i + 1} 枚目">${i + 1}</button>`
-           )
-           .join("")}
-       </div>`
+    ? `<label class="steps">
+         <span class="steps__label">プロセス</span>
+         <input class="steps__range" type="range" min="0" max="${w.steps.length - 1}"
+                value="${w.steps.length - 1}" data-step-ids="${w.steps.join("|")}"
+                aria-label="${w.title}のプロセス" aria-valuetext="${w.steps.length} / ${w.steps.length}">
+         <span class="steps__count" data-step-count>${String(w.steps.length).padStart(2, "0")} / ${String(w.steps.length).padStart(2, "0")}</span>
+       </label>`
     : "";
   const midWidth = Math.round((iw * 1200) / Math.max(iw, ih, 1200));
-  return `<figure class="work reveal" data-id="${w.id}" style="--ratio:${iw / ih};--max:${Math.round(iw * 1.7)}px">
+  return `<figure class="work reveal${w.fitSteps ? " work--fit-process" : ""}" data-id="${w.id}" style="--ratio:${iw / ih};--max:${Math.round(iw * 1.7)}px">
     <button class="work__open" type="button" aria-label="${w.title}を大きく見る">
       <img src="${src(w.id)}" srcset="${src(w.id)} ${midWidth}w, ${src(w.id, true)} ${iw}w"
            sizes="(max-width: 720px) 100vw, 90vw" width="${iw}" height="${ih}" alt="${w.title}" loading="lazy">
@@ -178,24 +248,30 @@ function workHTML(w) {
 
 function buildChapters() {
   const root = document.getElementById("chapters");
-  root.innerHTML = window.CHAPTERS.map(
-    (c) => `<section class="chapter chapter--${c.wall}" aria-label="${c.year}年">
-      ${CLOUD}
-      <h2 class="chapter__year">${c.year}</h2>
-      <div class="chapter__works">${c.works.map((w) => workHTML({ ...w, year: c.year })).join("")}</div>
-    </section>`
-  ).join("");
+  root.innerHTML = COLLECTIONS.map((collection) => {
+    const works = galleryOrder(flat.filter((work) => work.category === collection.id));
+    const artworkList = works.length
+      ? galleryRowsHTML(works)
+      : '<p class="chapter__empty">このカテゴリには作品がまだ登録されていません</p>';
+    return `<section class="chapter chapter--${collection.pattern}" id="${collection.id}" aria-label="${collection.title}の作品">
+      <header class="chapter__heading">
+        ${CLOUD}
+        <h2 class="chapter__year">${collection.title}</h2>
+      </header>
+      <div class="chapter__works">${CLOUD}${artworkList}</div>
+    </section>`;
+  }).join("");
 
-  masonry();
-  addEventListener("resize", masonry);
-
+  document.querySelector(".process-note").insertAdjacentHTML("afterbegin", CLOUD);
   document.querySelector(".me").insertAdjacentHTML("afterbegin", CLOUD);
 
   root.addEventListener("click", (e) => {
-    const stepBtn = e.target.closest("[data-step]");
-    if (stepBtn) return changeStep(stepBtn);
     const open = e.target.closest(".work__open");
     if (open) showLightbox(flat.findIndex((w) => w.id === open.closest(".work").dataset.id), open);
+  });
+  root.addEventListener("input", (e) => {
+    const range = e.target.closest("[data-step-ids]");
+    if (range) changeStep(range);
   });
 
   const seen = new IntersectionObserver(
@@ -211,52 +287,48 @@ function buildChapters() {
   root.querySelectorAll(".reveal").forEach((el) => seen.observe(el));
 }
 
-/* 作品を列に積む。並びはなるべく元の順のまま、いちばん短い列に 1 枚ずつ足していく */
-const columnCount = () => (innerWidth > 720 ? (innerWidth >= 1100 ? 3 : 2) : 1);
-let shownColumns = 0;
-
-function stack(box, count) {
-  const cols = Array.from({ length: count }, () => {
-    const col = document.createElement("div");
-    col.className = "masonry__col";
-    return col;
-  });
-  box.replaceChildren(...cols);
-  box.works.forEach((work) => {
-    const shortest = cols.reduce((a, b) => (b.offsetHeight < a.offsetHeight ? b : a));
-    shortest.append(work);
-  });
-  // 列の終わりのずれを、列の長さの平均に対する割合で返す
-  const heights = cols.map((c) => c.offsetHeight);
-  const mean = heights.reduce((a, b) => a + b) / count;
-  return (Math.max(...heights) - Math.min(...heights)) / mean;
+function galleryRowsHTML(works) {
+  const rows = [];
+  for (let index = 0; index < works.length;) {
+    rows.push(`<div class="works-row works-row--single">${workHTML(works[index])}</div>`);
+    index += 1;
+    const pair = works.slice(index, index + 2);
+    if (pair.length) rows.push(`<div class="works-row works-row--pair">${pair.map(workHTML).join("")}</div>`);
+    index += pair.length;
+  }
+  return rows.join("");
 }
 
-function masonry() {
-  const count = columnCount();
-  if (count === shownColumns) return;
-  shownColumns = count;
-  document.querySelectorAll(".chapter__works").forEach((box) => {
-    box.works ??= [...box.querySelectorAll(".work")];
-    const gap = stack(box, count);
-    // 作品が少ない章で 1 列だけ長くなるときは、列を 1 つ減らしたほうがそろうか試す
-    if (count > 1 && gap > 0.35 && stack(box, count - 1) > gap) stack(box, count);
-  });
+/* 指定した作品同士の表示位置を入れ替える */
+function galleryOrder(works) {
+  const horizontal = works.filter((work) => window.SIZES[work.id][0] / window.SIZES[work.id][1] >= 1.08);
+  const vertical = works.filter((work) => window.SIZES[work.id][0] / window.SIZES[work.id][1] < 1.08);
+  const ordered = [];
+  while (horizontal.length && vertical.length) ordered.push(horizontal.shift(), vertical.shift());
+  ordered.push(...horizontal, ...vertical);
+
+  for (const [firstId, secondId] of [["koi", "fern"], ["horse", "two"], ["basket", "curtain"]]) {
+    const first = ordered.findIndex((work) => work.id === firstId);
+    const second = ordered.findIndex((work) => work.id === secondId);
+    if (first !== -1 && second !== -1) [ordered[first], ordered[second]] = [ordered[second], ordered[first]];
+  }
+  return ordered;
 }
 
-function changeStep(btn) {
-  const figure = btn.closest(".work");
+function changeStep(range) {
+  const figure = range.closest(".work");
   const img = figure.querySelector(".work__open img");
-  const id = btn.dataset.step;
+  const ids = range.dataset.stepIds.split("|");
+  const index = Number(range.value);
+  const id = ids[index];
   const [w, h] = window.SIZES[id];
   img.removeAttribute("srcset");
   img.src = src(id, true);
   img.width = w;
   img.height = h;
-  figure.style.setProperty("--ratio", w / h);
-  figure.style.setProperty("--max", `${Math.round(w * 1.7)}px`);
   figure.dataset.shown = id;
-  figure.querySelectorAll("[data-step]").forEach((b) => b.setAttribute("aria-pressed", b === btn));
+  figure.querySelector("[data-step-count]").textContent = `${String(index + 1).padStart(2, "0")} / ${String(ids.length).padStart(2, "0")}`;
+  range.setAttribute("aria-valuetext", `${index + 1} / ${ids.length}`);
 }
 
 /* ---- 4. 作品を大きく見る ---- */
@@ -320,6 +392,7 @@ function contact() {
 }
 
 buildChapters();
+setupProcessNote();
 stars();
 setupHero();
 contact();
